@@ -1,4 +1,4 @@
-// js/dashboard.js ได้เลย
+// js/dashboard.js
 document.addEventListener('DOMContentLoaded', async () => {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) return window.location.href = '../index.html';
@@ -20,7 +20,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const adminBtn = document.getElementById('admin-menu-btn');
             if (adminBtn) adminBtn.classList.remove('hidden');
 
-            // 🌟 แก้ตัวนับงานแอดมิน: รวมทุกอย่างที่แอดมินต้องตรวจ (เบิกเงิน + เงินเข้าค้างตรวจ)
+            const adminLink = document.getElementById('admin-action-link');
+            if (adminLink) adminLink.classList.remove('hidden');
+
             const { count } = await supabaseClient.from('clearances').select('*', { count: 'exact', head: true }).in('status', ['pending', 'pending_clearance']); 
             if (count > 0) {
                 const badge = document.getElementById('admin-badge');
@@ -87,8 +89,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             document.getElementById('stat-cleared').innerText = myClearances.filter(c => c.status === 'cleared' || (c.status === 'approved' && c.request_type === 'reimburse')).length;
         }
     } catch (err) { console.error(err); }
-
-    // โค้ดเสริมท้ายสุดใน document.addEventListener('DOMContentLoaded', async () => { ... })
     
     // ตรวจสอบว่ากดปุ่มสลับประเภทใดมาจากหน้าแรกให้เปิดฟอร์มแท็บนั้นทันที
     const urlParams = new URLSearchParams(window.location.search);
@@ -105,24 +105,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 // 🌟 ฟังก์ชันคำนวณโมดูลสรุปยอดบริจาคของหน้าแรกแบบไร้รอยต่อ
 async function fetchDashboardDonationStats(campId) {
     try {
-        // ดึงรายการที่ได้รับอนุมัติ (cleared) และเป็นยอดบริจาคแท้จริง (income)
-        const { data: donations } = await supabaseClient.from('clearances').select('total_amount, purpose').eq('camp_id', campId).eq('request_type', 'income').eq('status', 'cleared');
-        const { data: goalData } = await supabaseClient.from('donation_goals').select('goal_amount').eq('camp_id', campId).maybeSingle();
+        let query = supabaseClient
+            .from('clearances')
+            .select('total_amount, purpose')
+            .eq('request_type', 'income')
+            .eq('status', 'cleared');
+
+        let goalQuery = supabaseClient
+            .from('donation_goals')
+            .select('goal_amount');
+
+        if (campId && campId !== 'overview') {
+            query = query.eq('camp_id', campId);
+            goalQuery = goalQuery.eq('camp_id', campId);
+        }
+
+        const [{ data: donations }, { data: goalsData }] = await Promise.all([query, goalQuery]);
 
         let cash = 0, transfer = 0;
         if (donations) {
             donations.forEach(d => {
-                const amt = parseFloat(d.total_amount);
-                if (d.purpose.includes('เงินสด')) cash += amt;
+                const amt = parseFloat(d.total_amount) || 0;
+                if ((d.purpose || '').includes('เงินสด')) cash += amt;
                 else transfer += amt;
             });
         }
 
         const grandTotal = cash + transfer;
-        const goal = goalData ? parseFloat(goalData.goal_amount) : 0;
+        const goal = goalsData
+            ? goalsData.reduce((sum, g) => sum + (parseFloat(g.goal_amount) || 0), 0)
+            : 0;
         const progressPercent = goal > 0 ? Math.min((grandTotal / goal) * 100, 100) : 0;
 
-        // ดันข้อมูลลง UI หน้าแรก
         document.getElementById('dash-cash-total').innerText = cash.toLocaleString('th-TH') + ' ฿';
         document.getElementById('dash-transfer-total').innerText = transfer.toLocaleString('th-TH') + ' ฿';
         document.getElementById('dash-grand-total').innerText = grandTotal.toLocaleString('th-TH') + ' ฿';
@@ -135,23 +149,26 @@ async function fetchProjects() {
     try {
         const { data: camps } = await supabaseClient.from('camps').select('id, name, is_active').order('created_at', { ascending: false });
         const selectEl = document.getElementById('project-select');
+        if (!selectEl) return;
+
         if (camps) {
             camps.forEach(camp => {
                 const option = document.createElement('option');
-                option.value = camp.id; option.innerText = camp.name + (camp.is_active ? ' (กำลังดำเนินการ)' : '');
+                option.value = camp.id;
+                option.innerText = camp.name + (camp.is_active ? ' (กำลังดำเนินการ)' : '');
                 if (camp.is_active) option.selected = true;
                 selectEl.appendChild(option);
             });
         }
+
+        // ผูก event เมื่อเปลี่ยนค่ายใน Dropdown
+        selectEl.addEventListener('change', (e) => {
+            const selectedCampId = e.target.value;
+            fetchDashboardDonationStats(selectedCampId);
+            loadMemberAnalytics(selectedCampId);
+        });
     } catch (err) { console.error(err); }
 }
-
-function toggleActionMenu() {
-    const overlay = document.getElementById('action-menu-overlay');
-    overlay.classList.toggle('hidden');
-}
-
-
 
 
 // 1. ฟังก์ชันเปิดปิดเมนู (เอาไว้ล่างสุดของไฟล์ JS)
@@ -160,31 +177,19 @@ function toggleActionMenu() {
     if (overlay) overlay.classList.toggle('hidden');
 }
 
-// 2. เช็คว่าเป็นแอดมินหรือเปล่า (เอาไปแทรกไว้ในฟังก์ชันที่ดึง session/profile ตอนเปิดหน้าเว็บ)
-// ตัวอย่างเช่น ใน document.addEventListener('DOMContentLoaded', ...)
-document.addEventListener('DOMContentLoaded', async () => {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if (!session) return; // หรือ redirect ไปหน้าล็อกอิน
-    
-    const { data: profile } = await supabaseClient.from('profiles').select('role').eq('id', session.user.id).single();
-    
-    // 🌟 ถ้าเป็น Admin ให้ลบคลาส hidden ออกจากปุ่ม
-    if (profile && profile.role === 'admin') {
-        const adminLink = document.getElementById('admin-action-link');
-        if (adminLink) {
-            adminLink.classList.remove('hidden');
-        }
-    }
-});
-
 // 🌟 ฟังก์ชันกราฟสรุปภาพรวมการเงิน (สำหรับหน้า Member)
 async function loadMemberAnalytics(campId) {
     try {
-        const { data: clearances, error } = await supabaseClient
+        let query = supabaseClient
             .from('clearances')
             .select('request_type, actual_amount, total_amount, created_at')
-            .eq('camp_id', campId)
             .eq('status', 'cleared');
+
+        if (campId && campId !== 'overview') {
+            query = query.eq('camp_id', campId);
+        }
+
+        const { data: clearances, error } = await query;
 
         if (error) {
             console.error("Supabase Analytics Error:", error);
@@ -223,6 +228,9 @@ async function loadMemberAnalytics(campId) {
             if (percent >= 80) {
                 budgetProgress.classList.replace('bg-blue-600', 'bg-red-500');
                 budgetText.classList.replace('text-blue-600', 'text-red-600');
+            } else {
+                budgetProgress.classList.replace('bg-red-500', 'bg-blue-600');
+                budgetText.classList.replace('text-red-600', 'text-blue-600');
             }
         }
 

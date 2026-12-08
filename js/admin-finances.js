@@ -192,6 +192,13 @@ async function handleTransferMoney(e) {
         const { data: { session } } = await supabaseClient.auth.getSession();
         const descSuffix = slipUrl ? ` | <a href="${slipUrl}" target="_blank" class="text-blue-500 underline font-bold">ดูสลิป</a>` : '';
 
+        const { data: activeCamp } = await supabaseClient
+            .from('camps')
+            .select('id')
+            .eq('is_active', true)
+            .maybeSingle();
+        const currentCampId = activeCamp?.id || null;
+        
         await supabaseClient.from('transactions').insert([
             {
                 camp_id: 'ffffffff-ffff-ffff-ffff-ffffffffffff', // 🌟 เพิ่มบรรทัดนี้
@@ -288,7 +295,7 @@ const safeDesc = plainDesc.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 window.voidTransaction = async function(txId, desc, amount) {
     const confirmResult = await Swal.fire({
         title: 'ยกเลิกรายการ (Void)?',
-        text: `ระบบจะลบรายการ "${desc}" และบันทึกประวัติลง Audit Log ยืนยันหรือไม่?`,
+        text: `ระบบจะลบรายการ "${desc}" คืนยอดเงินกลับเข้าบัญชี และบันทึกประวัติลง Audit Log ยืนยันหรือไม่?`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#ef4444',
@@ -302,7 +309,41 @@ window.voidTransaction = async function(txId, desc, amount) {
         Swal.fire({ title: 'กำลังดำเนินการ...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
         try {
             const { data: { session } } = await supabaseClient.auth.getSession();
-            
+
+            // 1. ดึงข้อมูล transaction เดิมเพื่อดูประเภทและบัญชี/กองทุนที่ต้องย้อนยอด
+            const { data: tx, error: txFetchErr } = await supabaseClient
+                .from('transactions')
+                .select('*')
+                .eq('id', txId)
+                .single();
+            if (txFetchErr || !tx) throw new Error('ไม่พบข้อมูลรายการธุรกรรมนี้');
+
+            const amt = parseFloat(tx.amount) || 0;
+            const isIncomeLike = tx.transaction_type === 'income' || tx.transaction_type === 'donation';
+            const delta = isIncomeLike ? -amt : amt;
+
+            // 2. ย้อนยอดกลับเข้า bank_accounts และ funds
+            if (tx.bank_account_id && amt > 0) {
+                const { data: bank } = await supabaseClient.from('bank_accounts').select('balance').eq('id', tx.bank_account_id).single();
+                if (bank) {
+                    const { error: bErr } = await supabaseClient.from('bank_accounts')
+                        .update({ balance: parseFloat(bank.balance || 0) + delta })
+                        .eq('id', tx.bank_account_id);
+                    if (bErr) throw bErr;
+                }
+            }
+
+            if (tx.fund_id && amt > 0) {
+                const { data: fund } = await supabaseClient.from('funds').select('balance').eq('id', tx.fund_id).single();
+                if (fund) {
+                    const { error: fErr } = await supabaseClient.from('funds')
+                        .update({ balance: parseFloat(fund.balance || 0) + delta })
+                        .eq('id', tx.fund_id);
+                    if (fErr) throw fErr;
+                }
+            }
+
+            // 3. บันทึก Audit Log และลบรายการ
             const auditPayload = {
                 user_id: session.user.id,
                 action: 'VOID_FINANCE_TRANSACTION',
@@ -315,7 +356,7 @@ window.voidTransaction = async function(txId, desc, amount) {
             const { error: deleteErr } = await supabaseClient.from('transactions').delete().eq('id', txId);
             if (deleteErr) throw deleteErr;
 
-            await Swal.fire('สำเร็จ!', 'ทำรายการ Void และบันทึกประวัติเรียบร้อยแล้ว', 'success');
+            await Swal.fire('สำเร็จ!', 'ทำรายการ Void และคืนยอดเงินเรียบร้อยแล้ว', 'success');
             
             fetchTransactions();
             if (typeof fetchBanks === 'function') fetchBanks();

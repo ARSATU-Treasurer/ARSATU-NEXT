@@ -341,22 +341,44 @@ async function submitClearance(targetStatus) {
             receiptUrlsJson = JSON.stringify(finalUrls);
         }
 
-        const clearanceDataPayload = { user_id: currentUser.id, camp_id: campId, department: department, purpose: purpose, request_type: requestType, total_amount: totalAmount, receive_bank_name: finalBankName, receive_bank_account: finalBankAccount, receive_account_name: finalAccountName, remark: remark, status: targetStatus, required_date: requiredDate };
+        const clearanceDataPayload = {
+            user_id: currentUser.id,
+            camp_id: campId,
+            department: department,
+            purpose: purpose.trim(),
+            request_type: requestType,
+            total_amount: totalAmount,
+            receive_bank_name: finalBankName.trim(),
+            receive_bank_account: finalBankAccount.trim(),
+            receive_account_name: (finalAccountName || '').trim(),
+            remark: remark.trim(),
+            status: targetStatus,
+            required_date: requiredDate
+        };
         if (receiptUrlsJson) clearanceDataPayload.receipt_image_url = receiptUrlsJson;
 
         let returnedClearanceId = null;
         if (draftId) {
             clearanceDataPayload.reject_reason = null;
-            await supabaseClient.from('clearances').update(clearanceDataPayload).eq('id', draftId);
+            const { error: updErr } = await supabaseClient.from('clearances').update(clearanceDataPayload).eq('id', draftId);
+            if (updErr) throw updErr;
             returnedClearanceId = draftId;
-            await supabaseClient.from('clearance_items').delete().eq('clearance_id', draftId);
+            const { error: delItemsErr } = await supabaseClient.from('clearance_items').delete().eq('clearance_id', draftId);
+            if (delItemsErr) throw delItemsErr;
         } else {
-            const { data: newClearance } = await supabaseClient.from('clearances').insert(clearanceDataPayload).select().single();
+            const { data: newClearance, error: insErr } = await supabaseClient.from('clearances').insert(clearanceDataPayload).select().single();
+            if (insErr) throw insErr;
             returnedClearanceId = newClearance.id;
         }
 
-        const itemsToInsert = items.map(item => ({ clearance_id: returnedClearanceId, description: item.description, quantity: item.quantity, amount: item.amount }));
-        await supabaseClient.from('clearance_items').insert(itemsToInsert);
+        const itemsToInsert = items.map(item => ({
+            clearance_id: returnedClearanceId,
+            description: item.description.trim(),
+            quantity: item.quantity,
+            amount: item.amount
+        }));
+        const { error: insItemsErr } = await supabaseClient.from('clearance_items').insert(itemsToInsert);
+        if (insItemsErr) throw insItemsErr;
 
         await Swal.fire('สำเร็จ!', targetStatus === 'draft' ? "บันทึกแบบร่างเรียบร้อยแล้ว!" : "ส่งคำขอเบิกเงินให้แอดมินตรวจสอบเรียบร้อย!", 'success');
         window.location.href = 'history.html';

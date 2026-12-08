@@ -21,25 +21,14 @@
             
             <!-- ส่วนที่ 1: ผู้ขอเบิก (Target) -->
             <div class="bg-white/90 backdrop-blur-sm rounded-2xl shadow-sm border border-white p-5 space-y-4">
-                <h2 class="font-bold text-gray-800 text-sm border-b pb-2 flex items-center gap-2"><i data-lucide="user" class="w-4 h-4 text-blue-500"></i> 1. ทำรายการในนามของใคร?</h2>
-                <div class="grid grid-cols-2 gap-3">
-                    <label class="flex items-center gap-2 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-blue-50">
-                        <input type="radio" name="target_type" value="member" checked onchange="toggleTargetType()" class="peer">
-                        <span class="text-xs font-bold text-gray-700">สมาชิกในระบบ</span>
-                    </label>
-                    <label class="flex items-center gap-2 p-3 border border-gray-200 rounded-xl cursor-pointer hover:bg-purple-50">
-                        <input type="radio" name="target_type" value="external" onchange="toggleTargetType()" class="peer">
-                        <span class="text-xs font-bold text-gray-700">บุคคล/ร้านค้าภายนอก</span>
-                    </label>
-                </div>
+                <h2 class="font-bold text-gray-800 text-sm border-b pb-2 flex items-center gap-2">
+                    <i data-lucide="user" class="w-4 h-4 text-blue-500"></i> 1. เลือกสมาชิกที่ทำรายการแทน <span class="text-red-500">*</span>
+                </h2>
                 
                 <div id="member-select-group">
-                    <select id="proxy-user-select" class="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
+                    <select id="proxy-user-select" required class="w-full border border-gray-200 rounded-xl p-3 text-sm font-medium outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50">
                         <option value="" disabled selected>กำลังโหลดรายชื่อ...</option>
                     </select>
-                </div>
-                <div id="external-input-group" class="hidden">
-                    <input type="text" id="proxy-unregistered-name" placeholder="ระบุชื่อบุคคล หรือ ชื่อร้านค้า" class="w-full border border-gray-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-purple-500 bg-gray-50">
                 </div>
             </div>
 

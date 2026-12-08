@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('display-purpose').innerText = clearance.purpose;
     document.getElementById('advance-amount').innerText = advanceAmount.toLocaleString('th-TH', {minimumFractionDigits: 2});
 
-    if (clearance.reject_reason && clearance.status === 'advance_transferred') {
+    if (clearance.reject_reason && (clearance.status === 'advance_transferred' || clearance.status === 'approved')) {
         document.getElementById('display-purpose').insertAdjacentHTML('afterend', `
             <div class="bg-red-50 border border-red-200 p-3 rounded-xl mt-3 shadow-sm">
                 <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> แอดมินตีกลับ: ${clearance.reject_reason}</p>

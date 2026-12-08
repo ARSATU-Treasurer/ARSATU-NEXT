@@ -122,13 +122,10 @@ function setupDynamicItems() {
 async function handleProxySubmit(e) {
     e.preventDefault();
     
-    const isMember = document.querySelector('input[name="target_type"]:checked').value === 'member';
-    const userId = isMember ? document.getElementById('proxy-user-select').value : null;
-    const unregisteredName = isMember ? null : document.getElementById('proxy-unregistered-name').value;
+    const userId = document.getElementById('proxy-user-select').value;
     const requestType = document.querySelector('input[name="request_type"]:checked')?.value;
     
-    if (isMember && !userId) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกสมาชิก', 'warning');
-    if (!isMember && !unregisteredName) return Swal.fire('แจ้งเตือน', 'กรุณาระบุชื่อบุคคล/ร้านค้า', 'warning');
+    if (!userId) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกสมาชิก', 'warning');
     if (!requestType) return Swal.fire('แจ้งเตือน', 'กรุณาเลือกประเภทรายการ', 'warning');
 
     const files = document.getElementById('receipt-file').files;
@@ -139,7 +136,7 @@ async function handleProxySubmit(e) {
     const items = [];
     let totalAmount = 0;
     document.querySelectorAll('.item-row').forEach(row => {
-        const desc = row.querySelector('.item-desc').value;
+        const desc = row.querySelector('.item-desc').value.trim();
         const qty = parseFloat(row.querySelector('.item-qty').value) || 1;
         const amt = parseFloat(row.querySelector('.item-amount').value) || 0;
         if (desc && amt > 0) { items.push({ description: desc, quantity: qty, amount: amt }); totalAmount += amt; }
@@ -171,17 +168,17 @@ async function handleProxySubmit(e) {
         const payload = {
             proxy_created_by: currentUser.id,
             user_id: userId,
-            unregistered_name: unregisteredName,
+            unregistered_name: null,
             camp_id: document.getElementById('proxy-camp').value,
             request_type: requestType,
-            purpose: document.getElementById('proxy-purpose').value,
+            purpose: document.getElementById('proxy-purpose').value.trim(),
             department: document.getElementById('proxy-department').value,
             total_amount: totalAmount,
-            remark: document.getElementById('remark').value,
+            remark: document.getElementById('remark').value.trim(),
             status: 'pending', 
-            receive_bank_name: document.getElementById('bank-name').value,
-            receive_bank_account: document.getElementById('bank-account').value,
-            receive_account_name: document.getElementById('bank-account-name').value
+            receive_bank_name: document.getElementById('bank-name').value.trim(),
+            receive_bank_account: document.getElementById('bank-account').value.trim(),
+            receive_account_name: document.getElementById('bank-account-name').value.trim()
         };
 
         if (receiptUrlsJson) payload.receipt_image_url = receiptUrlsJson;

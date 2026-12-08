@@ -146,8 +146,10 @@ async function viewDetails(clearanceId) {
         if (clearance.status === 'pending_clearance') statusHTML = '<span class="text-yellow-600 bg-yellow-50 px-2 py-1 rounded text-xs font-bold border border-yellow-100">รอแอดมินตรวจกระทบยอด</span>';
         if (clearance.status === 'cleared') statusHTML = '<span class="text-emerald-600 bg-emerald-50 px-2 py-1 rounded text-xs font-bold border border-emerald-100">เคลียร์บิลเสร็จสมบูรณ์</span>';
         if (clearance.status === 'rejected') statusHTML = '<span class="text-red-600 bg-red-50 px-2 py-1 rounded text-xs font-bold border border-red-100">รายการถูกตีกลับ (โปรดติดต่อเหรัญญิก)</span>';
+        if (clearance.status === 'advance_transferred') {
+            statusHTML = '<span class="text-red-600 bg-red-50 px-2 py-1 rounded text-xs font-bold border border-red-100">โอนเงินทดรองแล้ว (รอคุณเคลียร์บิล)</span>';
+        }
 
-        // 🛠️ แก้ไขปัญหาที่ 2: ระบบจัดการการแสดงผลหลายรูปภาพแบบป้องกัน Error
         let evidenceHTML = '';
         let receiptFiles = [];
 
@@ -181,16 +183,21 @@ async function viewDetails(clearanceId) {
             </div>
         `).join('');
 
-        // 🌟 สร้าง HTML กล่องแจ้งเตือนเหตุผลที่ตีกลับ
+        // แสดงเหตุผลเมื่อถูกตีกลับ หรือถูก Void รอบเคลียร์บิลกลับมารอเคลียร์ใหม่
+        const showRejectReason = clearance.reject_reason && (
+            clearance.status === 'rejected' ||
+            clearance.status === 'advance_transferred' ||
+            (clearance.status === 'approved' && clearance.request_type === 'advance')
+        );
+
         let reasonHTML = '';
-        if (clearance.reject_reason && (clearance.status === 'rejected' || clearance.status === 'advance_transferred')) {
+        if (showRejectReason) {
             reasonHTML = `
                 <div class="bg-red-50 border border-red-200 p-3 rounded-xl mb-4 shadow-sm">
-                    <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> แอดมินตีกลับ: ${clearance.reject_reason}</p>
+                    <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> แอดมินแจ้ง / ตีกลับ: ${clearance.reject_reason}</p>
                 </div>`;
         }
 
-        // นำตัวแปร ${reasonHTML} ไปแทรกไว้ใต้ ${statusHTML}
         content.innerHTML = `
             <div class="mb-4 text-center">${statusHTML}</div>
             ${reasonHTML}
@@ -211,6 +218,7 @@ async function viewDetails(clearanceId) {
                 ${evidenceHTML || '<p class="text-xs text-gray-400">ไม่มีหลักฐานแนบ</p>'}
             </div>
         `;
+        lucide.createIcons();
     } catch (err) {
         content.innerHTML = `<p class="text-red-500 text-center py-5">เกิดข้อผิดพลาด: ${err.message}</p>`;
     }
@@ -277,7 +285,8 @@ window.recallRequest = async function(clearanceId, event) {
         const { error } = await supabaseClient
             .from('clearances')
             .update({ status: 'draft' })
-            .eq('id', clearanceId);
+            .eq('id', clearanceId)
+            .eq('status', 'pending');
 
         if (error) throw error;
         

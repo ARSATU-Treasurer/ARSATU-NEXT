@@ -1,5 +1,6 @@
 // js/admin.js
 let currentTab = 'pending_expense';
+let isProcessingVoid = false;
 
 document.addEventListener('DOMContentLoaded', async () => {
     const { data: { session } } = await supabaseClient.auth.getSession();
@@ -1114,43 +1115,143 @@ window.registerDocument = async function(clearanceId) {
 
 // ================= ระบบยกเลิกรายการ (Void) ================= //
 window.voidRequest = async function(clearanceId) {
-    const confirmResult = await Swal.fire({
-        title: 'ยกเลิกการอนุมัติ (Void)?',
-        text: "หากยกเลิก สถานะจะถูกดึงกลับมาเป็น 'ตีกลับ' และยอดเงินจะถูกคืนกลับเข้าบัญชีกลาง/กองทุนอัตโนมัติ",
-        icon: 'error',
-        showCancelButton: true,
-        confirmButtonColor: '#ef4444',
-        cancelButtonColor: '#9ca3af',
-        confirmButtonText: 'ใช่, ยกเลิกรายการนี้',
-        cancelButtonText: 'ปิด',
-        reverseButtons: true
-    });
+    if (isProcessingVoid) return;
+    isProcessingVoid = true;
+    try {
+        // 1. ดึงข้อมูลบิลและรายการเดินบัญชีที่เกี่ยวข้อง
+        const { data: clearance, error: cErr } = await supabaseClient
+            .from('clearances')
+            .select('*')
+            .eq('id', clearanceId)
+            .single();
+        if (cErr || !clearance) throw new Error('ไม่พบข้อมูลรายการนี้');
 
-    if (confirmResult.isConfirmed) {
+        const { data: txs, error: txErr } = await supabaseClient
+            .from('transactions')
+            .select('*')
+            .eq('clearance_id', clearanceId)
+            .order('created_at', { ascending: true });
+        if (txErr) throw txErr;
+
+        // ตรวจสอบว่าเป็นการ Void รอบ "เคลียร์บิลเงินยืม" หรือไม่
+        const isAdvanceClearanceVoid = (clearance.request_type === 'advance' && clearance.status === 'cleared');
+
+        const confirmResult = await Swal.fire({
+            title: isAdvanceClearanceVoid ? 'ยกเลิกการเคลียร์บิล (Void)?' : 'ยกเลิกการอนุมัติ (Void)?',
+            html: isAdvanceClearanceVoid
+                ? `<div class="text-left text-sm space-y-2 mt-2">
+                    <p>ระบบจะดำเนินการดังนี้:</p>
+                    <ul class="list-disc ml-5 text-xs text-gray-600 space-y-1">
+                        <li><b>คืนยอดส่วนต่าง (เงินทอน/ส่วนเกิน)</b> กลับเข้าบัญชีและกองทุนเดิม (ยอดโอนยืมครั้งแรกยังคงอยู่)</li>
+                        <li>เปลี่ยนสถานะกลับเป็น <b>รอเคลียร์บิล</b> เพื่อให้สมาชิกส่งเคลียร์บิลใหม่ได้ทันที</li>
+                    </ul>
+                   </div>`
+                : "หากยกเลิก สถานะจะถูกดึงกลับมาเป็น 'ตีกลับ' และยอดเงินจะถูกคืนกลับเข้าบัญชีกลาง/กองทุนอัตโนมัติ",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#9ca3af',
+            confirmButtonText: 'ใช่, ยกเลิกรายการนี้',
+            cancelButtonText: 'ปิด',
+            reverseButtons: true
+        });
+
+        if (!confirmResult.isConfirmed) return;
+
         Swal.fire({ title: 'กำลังดำเนินการ...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
-        try {
-            const { error } = await supabaseClient
+
+        // 2. กรองเฉพาะ transactions ที่ต้องย้อนรายการ
+        let targetTxs = txs || [];
+        if (isAdvanceClearanceVoid) {
+            targetTxs = targetTxs.filter(t => !(t.description || '').startsWith('โอนยืม:'));
+        }
+
+        // 3. ย้อนยอดเงินกลับเข้า bank_accounts และ funds (เนื่องจาก Trigger ทำงานเฉพาะ INSERT)
+        for (const tx of targetTxs) {
+            const amt = parseFloat(tx.amount) || 0;
+            if (amt <= 0) continue;
+
+            const isIncomeLike = tx.transaction_type === 'income' || tx.transaction_type === 'donation';
+            const delta = isIncomeLike ? -amt : amt;
+
+            if (tx.bank_account_id) {
+                const { data: bank } = await supabaseClient
+                    .from('bank_accounts')
+                    .select('balance')
+                    .eq('id', tx.bank_account_id)
+                    .single();
+                if (bank) {
+                    const { error: bErr } = await supabaseClient
+                        .from('bank_accounts')
+                        .update({ balance: parseFloat(bank.balance || 0) + delta })
+                        .eq('id', tx.bank_account_id);
+                    if (bErr) throw bErr;
+                }
+            }
+
+            if (tx.fund_id) {
+                const { data: fund } = await supabaseClient
+                    .from('funds')
+                    .select('balance')
+                    .eq('id', tx.fund_id)
+                    .single();
+                if (fund) {
+                    const { error: fErr } = await supabaseClient
+                        .from('funds')
+                        .update({ balance: parseFloat(fund.balance || 0) + delta })
+                        .eq('id', tx.fund_id);
+                    if (fErr) throw fErr;
+                }
+            }
+
+            const { error: delErr } = await supabaseClient
+                .from('transactions')
+                .delete()
+                .eq('id', tx.id);
+            if (delErr) throw delErr;
+        }
+
+        // 4. อัปเดตสถานะในตาราง clearances
+        if (isAdvanceClearanceVoid) {
+            const { error: updErr } = await supabaseClient
                 .from('clearances')
-                .update({ 
-                    status: 'rejected',
-                    reject_reason: 'แอดมินยกเลิกการอนุมัติ (Void): เกิดข้อผิดพลาดในการตรวจสอบ โปรดแก้ไขและส่งใหม่' 
+                .update({
+                    status: 'approved',
+                    actual_amount: null,
+                    refund_slip_url: null,
+                    reimburse_slip_url: null,
+                    reject_reason: 'แอดมินยกเลิกผลการเคลียร์บิล (Void): โปรดตรวจสอบยอด/หลักฐานและส่งเคลียร์บิลใหม่อีกครั้ง'
                 })
                 .eq('id', clearanceId);
-
-            if (error) throw error;
-            
-            await supabaseClient.from('transactions').delete().eq('clearance_id', clearanceId);
-            
-            await Swal.fire('ยกเลิกสำเร็จ!', 'รายการนี้ถูก Void และคืนยอดเงินกลับเข้าสู่ระบบแล้ว', 'success');
-            
-            fetchClearances(currentTab);
-            updateBadges();
-            if (typeof loadAnalytics === 'function') loadAnalytics(); 
-        } catch (err) {
-            Swal.fire('ข้อผิดพลาด', err.message, 'error');
+            if (updErr) throw updErr;
+        } else {
+            const { error: updErr } = await supabaseClient
+                .from('clearances')
+                .update({
+                    status: 'rejected',
+                    reject_reason: 'แอดมินยกเลิกการอนุมัติ (Void): เกิดข้อผิดพลาดในการตรวจสอบ โปรดแก้ไขและส่งใหม่'
+                })
+                .eq('id', clearanceId);
+            if (updErr) throw updErr;
         }
+
+        await Swal.fire(
+            'ยกเลิกสำเร็จ!',
+            isAdvanceClearanceVoid
+                ? 'คืนยอดส่วนต่างเรียบร้อยแล้ว สมาชิกสามารถกดส่งเคลียร์บิลใหม่ได้ทันที'
+                : 'รายการนี้ถูก Void และคืนยอดเงินกลับเข้าสู่ระบบแล้ว',
+            'success'
+        );
+
+        fetchClearances(currentTab);
+        updateBadges();
+        if (typeof loadAnalytics === 'function') loadAnalytics();
+    } catch (err) {
+        Swal.fire('ข้อผิดพลาด', err.message, 'error');
+    } finally {
+        isProcessingVoid = false;
     }
-}
+};
 
 
 

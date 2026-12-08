@@ -135,12 +135,16 @@ async function fetchLedgerTransactions() {
         }
 
         container.innerHTML = filteredTrans.map(t => {
-            const isIncome = t.transaction_type === 'income'; 
+            const isIncome = t.transaction_type === 'income' || t.transaction_type === 'donation'; 
             const dept = t.clearances?.department || '-';
             const purpose = t.clearances?.purpose || t.description || 'รายการเบิกจ่าย';
+            const desc = t.description || '';
+
             let typeLabel = isIncome ? "เงินเข้า" : "เบิกจ่าย";
-            if (t.description.includes('อนุมัติเบิกจ่าย')) typeLabel = "อนุมัติเบิก";
-            else if (t.description.includes('รับเงินทอนคืน')) typeLabel = "รับคืนส่วนต่าง";
+            if (desc.includes('โอนยืม:') || desc.includes('อนุมัติเบิกจ่าย')) typeLabel = "โอนยืมทดรอง";
+            else if (desc.includes('รับเงินทอน:') || desc.includes('รับเงินทอนคืน')) typeLabel = "รับเงินทอนคืน";
+            else if (desc.includes('จ่ายส่วนเกิน:')) typeLabel = "จ่ายชดเชยส่วนเกิน";
+            else if (t.transaction_type === 'donation') typeLabel = "เงินบริจาค";
             
             const targetId = t.clearance_id ? `'${t.clearance_id}'` : null;
             
