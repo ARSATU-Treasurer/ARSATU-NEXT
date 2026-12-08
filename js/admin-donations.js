@@ -109,7 +109,7 @@ window.voidDonation = async function(clearanceId, purpose, amount) {
                 .from('clearances')
                 .update({ 
                     status: 'rejected',
-                    reject_reason: 'แอดมินยกเลิกรายการรับเงิน (Void)' 
+                    reject_reason: 'เหรัญญิกยกเลิกรายการรับเงิน (Void)' 
                 })
                 .eq('id', clearanceId);
             if (updateErr) throw updateErr;
@@ -143,7 +143,7 @@ async function saveGoal() {
 
 
 
-// ฟังก์ชัน เปิด-ปิด ตัวเลือกเมนูแอดมิน
+// ฟังก์ชัน เปิด-ปิด ตัวเลือกเมนูแอดมิน (Admin Action Menu)
 function toggleAdminActionMenu() {
     const overlay = document.getElementById('admin-action-menu-overlay');
     if (overlay) overlay.classList.toggle('hidden');

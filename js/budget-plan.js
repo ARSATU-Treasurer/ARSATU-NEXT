@@ -82,14 +82,14 @@ function renderRequests() {
         return;
     }
 
-    // 🌟 ลูปแรก: นับจำนวนรายการที่โดนตัด และรายการที่แอดมินตอบกลับ (รองรับทั้งคำเก่าและคำใหม่)
+    // 🌟 ลูปแรก: นับจำนวนรายการที่โดนตัด และรายการที่เหรัญญิกตอบกลับ (รองรับทั้งคำเก่าและคำใหม่)
     allRequests.forEach(req => {
         if (req.status === 'reviewed' && req.budget_items) {
             req.budget_items.forEach(item => {
                 if (item.item_status === 'denied') {
                     deniedCount++;
                 }
-                // เช็คว่ามีคำตอบกลับจากแอดมิน/เหรัญญิกหรือไม่ (รองรับทั้ง 2 คำ)
+                // เช็คว่ามีคำตอบกลับจากเหรัญญิกหรือไม่ (รองรับทั้ง 2 คำ)
                 if (item.remark && (item.remark.includes('[เหรัญญิกตอบกลับ]') || item.remark.includes('[ส่วนกลางตอบกลับ]'))) {
                     adminEditedCount++;
                 }
@@ -134,7 +134,7 @@ function renderRequests() {
             itemsHTML = sortedItems.map(item => {
                 const isDenied = item.item_status === 'denied';
                 
-                // เช็คว่าเป็นหมายเหตุตอบกลับจากแอดมินจริงๆ หรือไม่
+                // เช็คว่าเป็นหมายเหตุตอบกลับจากเหรัญญิกจริงๆ หรือไม่
                 const isAdminEdited = item.remark && (item.remark.includes('[เหรัญญิกตอบกลับ]') || item.remark.includes('[ส่วนกลางตอบกลับ]'));
                 
                 if ((isDenied || isAdminEdited) && req.status === 'reviewed') {
@@ -143,7 +143,7 @@ function renderRequests() {
 
                 const discountText = item.discount > 0 ? `<span class="text-red-500 ml-1 bg-red-50 px-1 rounded">-ลด ${parseFloat(item.discount).toLocaleString()} ฿</span>` : '';
                 
-                // แยกสีหมายเหตุ: ถ้าเป็นของแอดมินตอบกลับจะเป็นสีแดงเด่นชัด ถ้าเป็นหมายเหตุทั่วไปจะเป็นสีเทา
+                // แยกสีหมายเหตุ: ถ้าเป็นของเหรัญญิกตอบกลับจะเป็นสีแดงเด่นชัด ถ้าเป็นหมายเหตุทั่วไปจะเป็นสีเทา
                 const remarkHtml = item.remark ? `<p class="text-[10px] mt-1.5 p-1.5 rounded-lg ${isAdminEdited ? 'bg-red-50 text-red-700 border border-red-100 font-bold' : 'bg-gray-50 text-gray-500'}">หมายเหตุ: ${item.remark.replace(/\n/g, '<br>')}</p>` : '';
                 
                 return `

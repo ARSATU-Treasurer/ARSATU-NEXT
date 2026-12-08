@@ -461,9 +461,9 @@ async function viewDetails(clearanceId) {
             ).join('');
             evidenceHTML += `</div></div>`;
         }
-        if (clearance.advance_slip_url) evidenceHTML += `<div class="mb-3"><p class="text-[10px] font-bold text-blue-500 mb-1 uppercase tracking-wider">สลิปโอนเงินทดรอง (แอดมินโอน)</p><a href="${clearance.advance_slip_url}" target="_blank" class="block w-1/2 rounded border border-blue-200 overflow-hidden shadow-sm"><img src="${clearance.advance_slip_url}" class="w-full h-24 object-cover"></a></div>`;
+        if (clearance.advance_slip_url) evidenceHTML += `<div class="mb-3"><p class="text-[10px] font-bold text-blue-500 mb-1 uppercase tracking-wider">สลิปโอนเงินทดรอง (เหรัญญิกโอน)</p><a href="${clearance.advance_slip_url}" target="_blank" class="block w-1/2 rounded border border-blue-200 overflow-hidden shadow-sm"><img src="${clearance.advance_slip_url}" class="w-full h-24 object-cover"></a></div>`;
         if (clearance.refund_slip_url) evidenceHTML += `<div class="mb-3"><p class="text-[10px] font-bold text-green-500 mb-1 uppercase tracking-wider">สลิปเงินทอน (สมาชิกโอนคืน)</p><a href="${clearance.refund_slip_url}" target="_blank" class="block w-1/2 rounded border border-green-200 overflow-hidden shadow-sm"><img src="${clearance.refund_slip_url}" class="w-full h-24 object-cover"></a></div>`;
-        if (clearance.reimburse_slip_url) evidenceHTML += `<div class="mb-3"><p class="text-[10px] font-bold text-purple-500 mb-1 uppercase tracking-wider">สลิปโอนเงินเบิกคืน (แอดมินโอน)</p><a href="${clearance.reimburse_slip_url}" target="_blank" class="block w-1/2 rounded border border-purple-200 overflow-hidden shadow-sm"><img src="${clearance.reimburse_slip_url}" class="w-full h-24 object-cover"></a></div>`;
+        if (clearance.reimburse_slip_url) evidenceHTML += `<div class="mb-3"><p class="text-[10px] font-bold text-purple-500 mb-1 uppercase tracking-wider">สลิปโอนเงินเบิกคืน (เหรัญญิกโอน)</p><a href="${clearance.reimburse_slip_url}" target="_blank" class="block w-1/2 rounded border border-purple-200 overflow-hidden shadow-sm"><img src="${clearance.reimburse_slip_url}" class="w-full h-24 object-cover"></a></div>`;
 
         const applicantName = clearance.unregistered_name || clearance.profiles?.full_name || 'ไม่ระบุชื่อ';
 
@@ -1220,7 +1220,7 @@ window.voidRequest = async function(clearanceId) {
                     actual_amount: null,
                     refund_slip_url: null,
                     reimburse_slip_url: null,
-                    reject_reason: 'แอดมินยกเลิกผลการเคลียร์บิล (Void): โปรดตรวจสอบยอด/หลักฐานและส่งเคลียร์บิลใหม่อีกครั้ง'
+                    reject_reason: 'เหรัญญิกยกเลิกผลการเคลียร์บิล (Void): โปรดตรวจสอบยอด/หลักฐานและส่งเคลียร์บิลใหม่อีกครั้ง'
                 })
                 .eq('id', clearanceId);
             if (updErr) throw updErr;
@@ -1229,7 +1229,7 @@ window.voidRequest = async function(clearanceId) {
                 .from('clearances')
                 .update({
                     status: 'rejected',
-                    reject_reason: 'แอดมินยกเลิกการอนุมัติ (Void): เกิดข้อผิดพลาดในการตรวจสอบ โปรดแก้ไขและส่งใหม่'
+                    reject_reason: 'เหรัญญิกยกเลิกการอนุมัติ (Void): เกิดข้อผิดพลาดในการตรวจสอบ โปรดแก้ไขและส่งใหม่'
                 })
                 .eq('id', clearanceId);
             if (updErr) throw updErr;

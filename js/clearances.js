@@ -380,7 +380,7 @@ async function submitClearance(targetStatus) {
         const { error: insItemsErr } = await supabaseClient.from('clearance_items').insert(itemsToInsert);
         if (insItemsErr) throw insItemsErr;
 
-        await Swal.fire('สำเร็จ!', targetStatus === 'draft' ? "บันทึกแบบร่างเรียบร้อยแล้ว!" : "ส่งคำขอเบิกเงินให้แอดมินตรวจสอบเรียบร้อย!", 'success');
+        await Swal.fire('สำเร็จ!', targetStatus === 'draft' ? "บันทึกแบบร่างเรียบร้อยแล้ว!" : "ส่งคำขอเบิกเงินให้เหรัญญิกตรวจสอบเรียบร้อย!", 'success');
         window.location.href = 'history.html';
     } catch (err) {
         Swal.fire('ข้อผิดพลาด', err.message, 'error');
@@ -426,7 +426,7 @@ window.openImportBudgetModal = async function() {
 
         if (requests && requests.length > 0) {
             requests.forEach(req => {
-                // กรองเอาเฉพาะไอเทมที่แอดมิน "อนุมัติแล้ว"
+                // กรองเอาเฉพาะไอเทมที่เหรัญญิก "อนุมัติแล้ว"
                 const approvedItems = (req.budget_items || []).filter(item => item.item_status === 'approved');
                 
                 if (approvedItems.length > 0) {

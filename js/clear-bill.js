@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (clearance.reject_reason && (clearance.status === 'advance_transferred' || clearance.status === 'approved')) {
         document.getElementById('display-purpose').insertAdjacentHTML('afterend', `
             <div class="bg-red-50 border border-red-200 p-3 rounded-xl mt-3 shadow-sm">
-                <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> แอดมินตีกลับ: ${clearance.reject_reason}</p>
+                <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> เหรัญญิกตีกลับ: ${clearance.reject_reason}</p>
             </div>
         `);
     }
@@ -205,7 +205,7 @@ async function submitClearance() {
                        <p class="text-[10px] text-gray-500">*แนบสลิปคืนเงินแล้ว</p>`;
     } else if (diff < 0) {
         diffMsgHTML = `<p class="text-green-600 font-bold mt-2">ชุมนุมต้องโอนชดเชยคุณ: ${Math.abs(diff).toLocaleString('th-TH', {minimumFractionDigits: 2})} ฿</p>
-                       <p class="text-[10px] text-gray-500">*รอรับเงินหลังแอดมินตรวจสอบ</p>`;
+                       <p class="text-[10px] text-gray-500">*รอรับเงินหลังเหรัญญิกตรวจสอบ</p>`;
     } else {
         diffMsgHTML = `<p class="text-blue-600 font-bold mt-2">ยอดใช้จ่ายพอดีกับที่เบิก (ไม่ต้องโอนเพิ่ม/คืน)</p>`;
     }

@@ -143,7 +143,7 @@ async function viewDetails(clearanceId) {
                 statusHTML = '<span class="text-green-600 bg-green-50 px-2 py-1 rounded text-xs font-bold border border-green-100">อนุมัติเรียบร้อยแล้ว</span>';
             }
         }
-        if (clearance.status === 'pending_clearance') statusHTML = '<span class="text-yellow-600 bg-yellow-50 px-2 py-1 rounded text-xs font-bold border border-yellow-100">รอแอดมินตรวจกระทบยอด</span>';
+        if (clearance.status === 'pending_clearance') statusHTML = '<span class="text-yellow-600 bg-yellow-50 px-2 py-1 rounded text-xs font-bold border border-yellow-100">รอเหรัญญิกตรวจกระทบยอด</span>';
         if (clearance.status === 'cleared') statusHTML = '<span class="text-emerald-600 bg-emerald-50 px-2 py-1 rounded text-xs font-bold border border-emerald-100">เคลียร์บิลเสร็จสมบูรณ์</span>';
         if (clearance.status === 'rejected') statusHTML = '<span class="text-red-600 bg-red-50 px-2 py-1 rounded text-xs font-bold border border-red-100">รายการถูกตีกลับ (โปรดติดต่อเหรัญญิก)</span>';
         if (clearance.status === 'advance_transferred') {
@@ -194,7 +194,7 @@ async function viewDetails(clearanceId) {
         if (showRejectReason) {
             reasonHTML = `
                 <div class="bg-red-50 border border-red-200 p-3 rounded-xl mb-4 shadow-sm">
-                    <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> แอดมินแจ้ง / ตีกลับ: ${clearance.reject_reason}</p>
+                    <p class="text-red-600 text-xs font-bold"><i data-lucide="alert-circle" class="w-4 h-4 inline mb-0.5"></i> เหรัญญิกแจ้ง / ตีกลับ: ${clearance.reject_reason}</p>
                 </div>`;
         }
 

@@ -76,13 +76,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         const { data: myClearances } = await supabaseClient.from('clearances').select('status, request_type').eq('user_id', session.user.id).in('request_type', ['advance', 'reimburse']);
         
         if (myClearances) {
-            // 1. รอเบิก (รอแอดมินอนุมัติบิลตั้งต้น)
+            // 1. รอเบิก (รออนุมัติบิลตั้งต้น)
             document.getElementById('stat-pending').innerText = myClearances.filter(c => c.status === 'pending').length;
             
-            // 2. รอเคลียร์ (แอดมินโอนแล้ว รอเราทำเรื่องส่งบิลเคลียร์ หรือ ถูกตีกลับให้แก้บิล)
+            // 2. รอเคลียร์ (เหรัญญิกโอนแล้ว รอเราทำเรื่องส่งบิลเคลียร์ หรือ ถูกตีกลับให้แก้บิล)
             document.getElementById('stat-pending-clearance').innerText = myClearances.filter(c => (c.status === 'approved' && c.request_type === 'advance') || c.status === 'advance_transferred').length;
             
-            // 3. รอคืนเงิน/รอตรวจ (เราส่งบิลเคลียร์ไปแล้ว รอแอดมินตรวจกระทบยอด)
+            // 3. รอคืนเงิน/รอตรวจ (เราส่งบิลเคลียร์ไปแล้ว รอเหรัญญิกตรวจกระทบยอด)
             document.getElementById('stat-advance-transferred').innerText = myClearances.filter(c => c.status === 'pending_clearance').length;
             
             // 4. สำเร็จ (เคลียร์สมบูรณ์แล้ว)
