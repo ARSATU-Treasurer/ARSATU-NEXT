@@ -106,22 +106,22 @@
         </div>
     </div>
 
-    <nav class="fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur-md border-t border-gray-100 shadow-[0_-10px_40px_rgba(0,0,0,0.03)] z-50">
+    <nav class="fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-md border-t border-gray-100 shadow-[0_-10px_40px_rgba(0,0,0,0.03)] z-50">
         <ul class="flex justify-around items-center h-16 max-w-lg mx-auto">
-            <li><a href="dashboard.html" class="flex flex-col items-center text-gray-400 hover:text-emerald-600 transition-colors"><i data-lucide="home" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-medium">หน้าแรก</span></a></li>
+            <li><a href="dashboard.html" class="flex flex-col items-center text-gray-400 hover:text-blue-600 transition-colors"><i data-lucide="home" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-medium">หน้าแรก</span></a></li>
             <li>
                 <div class="relative -top-5">
-                    <button onclick="toggleActionMenu()" class="flex items-center justify-center w-14 h-14 bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full text-white shadow-lg shadow-emerald-500/30 hover:scale-105 transition-transform">
+                    <button onclick="toggleActionMenu()" class="flex items-center justify-center w-14 h-14 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full text-white shadow-lg shadow-blue-500/30 hover:scale-105 transition-transform">
                         <i data-lucide="plus" class="w-7 h-7"></i>
                     </button>
                 </div>
             </li>
-            <li><a href="settings.html" class="flex flex-col items-center text-gray-400 hover:text-emerald-600 transition-colors w-full"><i data-lucide="user" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-medium">โปรไฟล์</span></a></li>
+            <li><a href="settings.html" class="flex flex-col items-center text-gray-400 hover:text-blue-600 transition-colors w-full"><i data-lucide="user" class="w-6 h-6 mb-1"></i><span class="text-[10px] font-medium">โปรไฟล์</span></a></li>
         </ul>
     </nav>
 
     <div id="action-menu-overlay" class="hidden fixed inset-0 bg-black/20 backdrop-blur-[2px] z-[60] flex items-end justify-center">
-        <div id="action-menu-sheet" class="bg-white w-full max-w-lg rounded-t-3xl p-6 pt-4 space-y-4 shadow-2xl animate-[slideUp_0.2s_ease-out]">
+        <div id="action-menu-sheet" class="bg-white w-full max-w-lg rounded-t-3xl p-6 pt-4 space-y-4 shadow-2xl">
             <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-4"></div>
             <h3 class="font-bold text-center text-gray-800 mb-2">เลือกรายการที่ต้องการ</h3>
             
@@ -143,7 +143,7 @@
                 <span class="font-bold text-emerald-900">ระบบจัดการหลังบ้าน (Admin)</span>
             </a>
 
-            <button onclick="toggleActionMenu()" class="w-full text-gray-400 py-3 font-bold text-sm hover:text-gray-600 transition-colors">ปิดหน้าต่าง</button>
+            <button onclick="toggleActionMenu()" class="w-full text-gray-400 py-3 font-bold text-sm">ปิดหน้าต่าง</button>
         </div>
     </div>
 

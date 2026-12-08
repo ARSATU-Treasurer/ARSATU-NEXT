@@ -25,15 +25,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const { data: items } = await supabaseClient.from('clearance_items').select('*').eq('clearance_id', clearanceId);
-    renderItems(items || []); setupDynamicItems();
+    renderItems(items || []);
+    setupDynamicItems();
 });
 
 function renderItems(items) {
     const container = document.getElementById('items-container');
     container.innerHTML = '';
-    if (items.length === 0) container.insertAdjacentHTML('beforeend', createItemRow(1));
-    else items.forEach((item, index) => { container.insertAdjacentHTML('beforeend', createItemRow(index + 1, item.description, item.quantity, item.amount)); });
-    lucide.createIcons(); updateItemsState(); calculateTotalAmount(); 
+    if (items.length === 0) {
+        container.innerHTML = '<p class="text-center text-xs text-gray-400 py-3 empty-items-hint">ไม่มีรายการใช้จ่าย (คืนเงินเต็มจำนวน) หรือกด "+ เพิ่ม" เพื่อระบุรายการ</p>';
+    } else {
+        items.forEach((item, index) => {
+            container.insertAdjacentHTML('beforeend', createItemRow(index + 1, item.description, item.quantity, item.amount));
+        });
+    }
+    lucide.createIcons();
+    updateItemsState();
+    calculateTotalAmount(); 
 }
 
 function createItemRow(index, desc = '', qty = 1, amount = '') {
@@ -41,25 +49,31 @@ function createItemRow(index, desc = '', qty = 1, amount = '') {
     <div class="item-row bg-gray-50 border border-gray-100 rounded-xl p-4 relative group mt-4">
         <div class="flex justify-between items-center mb-3">
             <span class="text-[11px] font-bold text-gray-400 bg-white px-2.5 py-1 rounded border item-number">รายการที่ ${index}</span>
-            <button type="button" class="btn-remove-item text-gray-400 hover:text-red-500 transition-colors"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <button type="button" class="btn-remove-item text-gray-400 hover:text-red-500 transition-colors" title="ลบรายการนี้"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
         <div class="space-y-2">
-            <input type="text" placeholder="ชื่อรายการ..." value="${desc}" required class="item-desc w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="text" placeholder="ชื่อรายการ..." value="${desc}" class="item-desc w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500">
             <div class="grid grid-cols-3 gap-2">
-                <input type="number" placeholder="1" value="${qty}" min="0.01" step="0.01" required class="item-qty w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500 text-center col-span-1">
-                <input type="number" placeholder="ราคารวม" value="${amount}" step="0.01" min="0.01" required class="item-amount w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500 text-right font-bold text-blue-700 col-span-2">
+                <input type="number" placeholder="1" value="${qty}" min="0" step="0.01" class="item-qty w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500 text-center col-span-1">
+                <input type="number" placeholder="ราคารวม (ใส่ 0 หากไม่ได้ใช้)" value="${amount}" step="0.01" min="0" class="item-amount w-full border rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500 text-right font-bold text-blue-700 col-span-2">
             </div>
         </div>
     </div>`;
 }
 
 function updateItemsState() {
-    const rows = document.querySelectorAll('.item-row');
+    const container = document.getElementById('items-container');
+    const rows = container.querySelectorAll('.item-row');
+    const hint = container.querySelector('.empty-items-hint');
+    if (rows.length === 0) {
+        if (!hint) {
+            container.innerHTML = '<p class="text-center text-xs text-gray-400 py-3 empty-items-hint">ไม่มีรายการใช้จ่าย (คืนเงินเต็มจำนวน) หรือกด "+ เพิ่ม" เพื่อระบุรายการ</p>';
+        }
+        return;
+    }
+    if (hint) hint.remove();
     rows.forEach((row, index) => {
         row.querySelector('.item-number').innerText = `รายการที่ ${index + 1}`;
-        const btnRemove = row.querySelector('.btn-remove-item');
-        if(rows.length === 1) { btnRemove.disabled = true; btnRemove.classList.add('opacity-0'); } 
-        else { btnRemove.disabled = false; btnRemove.classList.remove('opacity-0'); }
     });
 }
 
@@ -68,21 +82,34 @@ function setupDynamicItems() {
     const btnAdd = document.getElementById('btn-add-item');
 
     btnAdd.addEventListener('click', () => {
+        const hint = container.querySelector('.empty-items-hint');
+        if (hint) hint.remove();
         const rowCount = container.querySelectorAll('.item-row').length;
         container.insertAdjacentHTML('beforeend', createItemRow(rowCount + 1));
-        lucide.createIcons(); updateItemsState();
+        lucide.createIcons();
+        updateItemsState();
     });
 
-    container.addEventListener('input', (e) => { if (e.target.classList.contains('item-amount')) calculateTotalAmount(); });
+    container.addEventListener('input', (e) => {
+        if (e.target.classList.contains('item-amount')) calculateTotalAmount();
+    });
+
     container.addEventListener('click', (e) => {
         const btnRemove = e.target.closest('.btn-remove-item');
-        if (btnRemove && !btnRemove.disabled) { btnRemove.closest('.item-row').remove(); updateItemsState(); calculateTotalAmount(); }
+        if (btnRemove) {
+            btnRemove.closest('.item-row').remove();
+            updateItemsState();
+            calculateTotalAmount();
+        }
     });
 }
 
 function calculateTotalAmount() {
     let actualTotal = 0;
-    document.querySelectorAll('.item-amount').forEach(input => { actualTotal += parseFloat(input.value) || 0; });
+    document.querySelectorAll('.item-amount').forEach(input => {
+        const val = parseFloat(input.value);
+        if (!isNaN(val) && val > 0) actualTotal += val;
+    });
     document.getElementById('actual-amount-display').innerText = actualTotal.toLocaleString('th-TH', { minimumFractionDigits: 2 });
     document.getElementById('actual-amount').value = actualTotal;
     calculateDifference(advanceAmount, actualTotal);
@@ -92,16 +119,17 @@ function calculateDifference(advance, actual) {
     const diff = advance - actual;
     const container = document.getElementById('diff-result');
     const actionBtn = document.getElementById('btn-submit-clear');
+    const receiptBox = document.getElementById('receipt-upload-box');
 
     if (diff > 0) {
+        const isFullRefund = actual === 0;
         container.innerHTML = `
             <div class="bg-red-50 p-4 rounded-xl border border-red-200 mt-2">
                 <div class="flex justify-between items-center mb-3">
-                    <p class="text-red-700 font-bold text-sm">ยอดเงินที่ต้องคืนชุมนุม:</p>
+                    <p class="text-red-700 font-bold text-sm">${isFullRefund ? 'คืนเงินยืมทั้งหมด:' : 'ยอดเงินที่ต้องคืนชุมนุม:'}</p>
                     <p class="text-red-700 font-extrabold text-lg">${diff.toLocaleString('th-TH', {minimumFractionDigits: 2})} ฿</p>
                 </div>
                 
-                <!-- 🌟 กรอบแสดงข้อมูลบัญชีสำหรับโอนคืน -->
                 <div class="bg-white p-3 rounded-xl border border-red-100 mb-4 shadow-sm flex items-center gap-3">
                     <div class="w-10 h-10 rounded-full bg-green-50 text-green-600 flex items-center justify-center shrink-0 border border-green-100">
                         <i data-lucide="building" class="w-5 h-5"></i>
@@ -127,39 +155,53 @@ function calculateDifference(advance, actual) {
         container.innerHTML = `<div class="bg-gray-50 p-4 rounded-xl border border-gray-200 mt-2"><p class="text-gray-600 font-bold text-sm text-center">ยอดใช้จ่ายพอดีกับที่เบิก</p></div>`;
     }
     
-    if (actual > 0) actionBtn.classList.remove('hidden'); else actionBtn.classList.add('hidden');
+    // แสดงปุ่มยืนยันเสมอ (ไม่ซ่อนเมื่อคืนเงินทั้งหมด)
+    if (actionBtn) actionBtn.classList.remove('hidden');
+
+    // ถ้าไม่ได้ใช้จ่ายเลย (คืนเงินทั้งหมด) ไม่ต้องบังคับแสดงกล่องใบเสร็จร้านค้า
+    if (receiptBox) {
+        if (actual <= 0) receiptBox.classList.add('hidden');
+        else receiptBox.classList.remove('hidden');
+    }
     
-    // อัปเดตไอคอนของ Lucide ให้แสดงผลในกล่องบัญชีใหม่
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 async function submitClearance() {
-    const actualAmount = parseFloat(document.getElementById('actual-amount').value);
+    const actualAmount = parseFloat(document.getElementById('actual-amount').value) || 0;
     const refundSlip = document.getElementById('refund-slip')?.files[0];
-    const receiptFiles = document.getElementById('receipt-files')?.files; // 🌟 รับค่าไฟล์ใบเสร็จ (หลายไฟล์)
+    const receiptFiles = document.getElementById('receipt-files')?.files;
     const diff = advanceAmount - actualAmount;
 
-    // บังคับแนบสลิปคืนเงิน (กรณีเงินเหลือ)
-    if (diff > 0 && !refundSlip) return Swal.fire('แจ้งเตือน', 'กรุณาแนบสลิปการโอนเงินคืนชุมนุม', 'warning');
+    if (actualAmount < 0) return Swal.fire('แจ้งเตือน', 'ยอดใช้จ่ายจริงต้องไม่ติดลบ', 'warning');
 
-    // 🌟 บังคับแนบใบเสร็จอย่างน้อย 1 รูป
-    if (!receiptFiles || receiptFiles.length === 0) {
+    // บังคับแนบสลิปคืนเงิน (กรณีเงินเหลือ หรือคืนเงินทั้งหมด)
+    if (diff > 0 && !refundSlip) {
+        return Swal.fire('แจ้งเตือน', 'กรุณาแนบสลิปการโอนเงินคืนชุมนุม', 'warning');
+    }
+
+    // บังคับแนบใบเสร็จร้านค้า เฉพาะกรณีที่มียอดใช้จ่ายจริง > 0
+    if (actualAmount > 0 && (!receiptFiles || receiptFiles.length === 0)) {
         return Swal.fire('แจ้งเตือน', 'กรุณาแนบรูปใบเสร็จรับเงิน/สลิป อย่างน้อย 1 รูป', 'warning');
     }
 
     const newItems = [];
     document.querySelectorAll('.item-row').forEach(row => {
-        const desc = row.querySelector('.item-desc').value;
+        const desc = row.querySelector('.item-desc').value.trim();
         const qty = parseFloat(row.querySelector('.item-qty').value) || 1;
         const amt = parseFloat(row.querySelector('.item-amount').value) || 0;
-        if (desc && amt > 0) newItems.push({ clearance_id: clearanceId, description: desc, quantity: qty, amount: amt });
+        if (desc && amt > 0) {
+            newItems.push({ clearance_id: clearanceId, description: desc, quantity: qty, amount: amt });
+        }
     });
 
-    if (newItems.length === 0) return Swal.fire('แจ้งเตือน', 'กรุณาระบุรายการที่ใช้จ่ายจริงอย่างน้อย 1 รายการ', 'warning');
+    if (actualAmount > 0 && newItems.length === 0) {
+        return Swal.fire('แจ้งเตือน', 'กรุณาระบุชื่อรายการที่ใช้จ่ายจริงให้ครบถ้วน', 'warning');
+    }
 
     let diffMsgHTML = '';
     if (diff > 0) {
-        diffMsgHTML = `<p class="text-red-600 font-bold mt-2">คุณต้องโอนคืนชุมนุม: ${diff.toLocaleString('th-TH', {minimumFractionDigits: 2})} ฿</p>
+        diffMsgHTML = `<p class="text-red-600 font-bold mt-2">${actualAmount === 0 ? 'คืนเงินยืมทั้งหมด' : 'คุณต้องโอนคืนชุมนุม'}: ${diff.toLocaleString('th-TH', {minimumFractionDigits: 2})} ฿</p>
                        <p class="text-[10px] text-gray-500">*แนบสลิปคืนเงินแล้ว</p>`;
     } else if (diff < 0) {
         diffMsgHTML = `<p class="text-green-600 font-bold mt-2">ชุมนุมต้องโอนชดเชยคุณ: ${Math.abs(diff).toLocaleString('th-TH', {minimumFractionDigits: 2})} ฿</p>
@@ -167,6 +209,8 @@ async function submitClearance() {
     } else {
         diffMsgHTML = `<p class="text-blue-600 font-bold mt-2">ยอดใช้จ่ายพอดีกับที่เบิก (ไม่ต้องโอนเพิ่ม/คืน)</p>`;
     }
+
+    const receiptCount = receiptFiles ? receiptFiles.length : 0;
 
     const confirmResult = await Swal.fire({
         title: 'ยืนยันการส่งเคลียร์บิล?',
@@ -182,7 +226,7 @@ async function submitClearance() {
                 <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 mt-3 text-center shadow-inner">
                     ${diffMsgHTML}
                 </div>
-                <p class="text-center text-emerald-600 text-xs font-bold mt-2"><i data-lucide="file-check-2" class="w-3.5 h-3.5 inline"></i> แนบใบเสร็จแล้ว ${receiptFiles.length} รูป</p>
+                ${actualAmount > 0 ? `<p class="text-center text-emerald-600 text-xs font-bold mt-2"><i data-lucide="file-check-2" class="w-3.5 h-3.5 inline"></i> แนบใบเสร็จแล้ว ${receiptCount} รูป</p>` : ''}
             </div>
         `,
         showCancelButton: true,
@@ -197,7 +241,8 @@ async function submitClearance() {
     if (!confirmResult.isConfirmed) return;
 
     const btnSubmit = document.getElementById('btn-submit-clear');
-    btnSubmit.disabled = true; btnSubmit.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin inline mb-0.5"></i> กำลังอัปโหลด...';
+    btnSubmit.disabled = true;
+    btnSubmit.innerHTML = '<i data-lucide="loader-2" class="w-5 h-5 animate-spin inline mb-0.5"></i> กำลังอัปโหลด...';
     if (typeof lucide !== 'undefined') lucide.createIcons();
 
     try {
@@ -211,33 +256,40 @@ async function submitClearance() {
         }
 
         let receiptUrls = [];
-        for (let i = 0; i < receiptFiles.length; i++) {
-            const file = receiptFiles[i];
-            const ext2 = file.name.split('.').pop();
-            const filePath = `receipts/${clearanceId}/items_${Date.now()}_${i}.${ext2}`;
-            const { error: uploadErr } = await supabaseClient.storage.from('receipts').upload(filePath, file);
-            if (uploadErr) throw uploadErr;
-            receiptUrls.push(supabaseClient.storage.from('receipts').getPublicUrl(filePath).data.publicUrl);
+        if (receiptFiles && receiptFiles.length > 0) {
+            for (let i = 0; i < receiptFiles.length; i++) {
+                const file = receiptFiles[i];
+                const ext2 = file.name.split('.').pop();
+                const filePath = `receipts/${clearanceId}/items_${Date.now()}_${i}.${ext2}`;
+                const { error: uploadErr } = await supabaseClient.storage.from('receipts').upload(filePath, file);
+                if (uploadErr) throw uploadErr;
+                receiptUrls.push(supabaseClient.storage.from('receipts').getPublicUrl(filePath).data.publicUrl);
+            }
         }
 
-        const { error: updateErr } = await supabaseClient.from('clearances').update({ 
+        const updatePayload = { 
             status: 'pending_clearance', 
             actual_amount: actualAmount, 
             refund_slip_url: refundUrl,
-            receipt_image_url: JSON.stringify(receiptUrls),
+            receipt_image_url: receiptUrls.length > 0 ? JSON.stringify(receiptUrls) : null,
             reject_reason: null
-        }).eq('id', clearanceId);
+        };
+
+        const { error: updateErr } = await supabaseClient.from('clearances').update(updatePayload).eq('id', clearanceId);
         if (updateErr) throw updateErr;
 
         await supabaseClient.from('clearance_items').delete().eq('clearance_id', clearanceId);
-        const { error: insertErr } = await supabaseClient.from('clearance_items').insert(newItems);
-        if (insertErr) throw insertErr;
+        if (newItems.length > 0) {
+            const { error: insertErr } = await supabaseClient.from('clearance_items').insert(newItems);
+            if (insertErr) throw insertErr;
+        }
 
-        await Swal.fire('สำเร็จ', 'เคลียร์บิลและแนบใบเสร็จเรียบร้อยแล้ว', 'success');
+        await Swal.fire('สำเร็จ', actualAmount === 0 ? 'ส่งหลักฐานการคืนเงินเต็มจำนวนเรียบร้อยแล้ว' : 'เคลียร์บิลและแนบใบเสร็จเรียบร้อยแล้ว', 'success');
         window.location.href = 'history.html';
     } catch (err) {
         Swal.fire('ข้อผิดพลาด', err.message, 'error');
-        btnSubmit.disabled = false; btnSubmit.innerHTML = '<i data-lucide="check-circle" class="w-5 h-5 inline mb-0.5"></i> ยืนยันการเคลียร์บิล';
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = '<i data-lucide="check-circle" class="w-5 h-5 inline mb-0.5"></i> ยืนยันการเคลียร์บิล';
         if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 }
